@@ -387,8 +387,21 @@ nav button{position:relative}
 .mbadge.warn{background:#F4C542;color:#4a3500}
 .mbadge.soft{background:#e4ecf6;color:#14243B}
 .mlogout{display:block;margin:22px auto 8px;background:none;border:0;color:var(--ink-m);font:600 14px var(--sans);text-decoration:underline;cursor:pointer;padding:8px}
-.wgrid{display:block}
-@media(min-width:700px){.wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}.wgrid>.card{margin-bottom:0}}
+.wgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:stretch}
+@media(min-width:700px){.wgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wcard{display:flex;flex-direction:column;gap:0;margin:0;padding:12px;height:100%}
+.wph{height:190px;border-radius:12px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;color:#C9D3E0}
+.wph img{max-width:100%;max-height:100%;object-fit:contain;display:block}.wph svg{width:44px;height:44px}
+.wbody{flex:1;display:flex;flex-direction:column;gap:4px;padding:12px 4px 0}
+.wbody .gtitle{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em}
+.wprice{font-weight:800;font-size:15px}
+.wnote{font-size:13.5px;color:var(--ink-m);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wlink{font-size:13.5px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:3px;align-self:flex-start;margin-top:2px}
+.wfoot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.wfoot .btn{width:100%;justify-content:center;text-align:center;padding:10px 8px;font-size:14px}
+.wfoot .wstate{grid-column:1/-1;text-align:center;font-weight:800;font-size:13.5px;padding:8px;border-radius:10px}
+.wstate.ok{background:#DCEFE4;color:#16553A}.wstate.bad{background:#FBE0DC;color:#9E2418}
+.btn.dng{background:transparent;color:#9E2418;border:1.5px solid #F1C4BE}
 .wimg{width:100%;max-height:220px;object-fit:contain;background:#fff;border-radius:10px;margin-bottom:8px;display:block}
 .psec{font-size:16px;font-weight:800;margin:18px 0 8px}
 h2+.psec{margin-top:6px}
@@ -1455,20 +1468,24 @@ function wishesView() {
   <h2 style="margin-top:14px">Listes de souhaits</h2>
   <p class="note" style="margin-top:-8px">Chacun note ici ce qui lui ferait plaisir, les autres peuvent le consulter.</p>
   <div class="fchips">${USERS.map(u => `<button class="${u === who ? 'on' : ''}" data-act="wishUser" data-v="${esc(u)}">${u === me ? 'Ma liste' : esc(u)} (${n(u)})</button>`).join('')}</div>
-  ${list.length ? '<div class="wgrid">' + list.map(w => `<div class="card tk">
-    ${w.img ? `<img class="wimg" src="${esc(w.img)}" alt="">` : ''}
-    <div class="gtitle">${esc(w.t)}</div>
-    ${w.price != null && w.price !== '' ? `<div class="sub" style="font-weight:700">${eur(+w.price)}</div>` : ''}
-    ${w.note ? `<div class="tkdesc">${esc(w.note)}</div>` : ''}
-    <div class="gact">${w.url ? `<a class="link" href="${esc(w.url)}" target="_blank" rel="noopener">Voir le produit</a>` : ''}${!mineL ? wishClaimUi(w) : ''}${mineL ? `<span style="margin-left:auto"><button class="link" data-act="editWish" data-id="${w.id}">Modifier</button><button class="link" data-act="delWish" data-id="${w.id}">Supprimer</button></span>` : ''}</div></div>`).join('') + '</div>'
+  ${list.length && !mineL ? `<p class="note">« Je le réserve » évite que deux personnes achètent la même chose : ${esc(who)} ne saura jamais ce qui est réservé. « Ajouter aux idées » le propose aux autres dans Quoi.</p>` : ''}
+  ${list.length ? '<div class="wgrid">' + list.map(w => `<div class="card wcard">
+    <div class="wph">${w.img ? `<img src="${esc(w.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : IC.gift}</div>
+    <div class="wbody">
+      <div class="gtitle">${esc(w.t)}</div>
+      ${w.price != null && w.price !== '' ? `<div class="wprice">${eur(+w.price)}</div>` : ''}
+      ${w.note ? `<div class="wnote">${esc(w.note)}</div>` : ''}
+      ${w.url ? `<a class="wlink" href="${esc(w.url)}" target="_blank" rel="noopener">Voir le produit ↗</a>` : ''}
+    </div>
+    <div class="wfoot">${mineL ? `<button class="btn sec" data-act="editWish" data-id="${w.id}">Modifier</button><button class="btn dng" data-act="delWish" data-id="${w.id}">Supprimer</button>` : wishClaimUi(w)}</div></div>`).join('') + '</div>'
   : `<div class="empty">${IC.gift}<div>${esc(wishEmpty(mineL, who))}</div></div>`}`;
 }
 function wishClaimUi(w) {
   const c = S.claims && S.claims[w.id], by = c && !c.d ? c.by : null;
-  const hint = `<div class="sub" style="width:100%;margin-top:6px">${esc(w.owner)} ne saura jamais ce qui est pris.</div>`;
-  if (by === me) return `<span class="badge ok">Pris par toi</span><span style="margin-left:auto"><button class="link" data-act="offerWish" data-id="${w.id}">Offrir ça</button><button class="link" data-act="unclaimWish" data-id="${w.id}">Annuler</button></span>${hint}`;
-  if (by) return `<span class="badge bad">Déjà pris</span>${hint}`;
-  return `<span style="margin-left:auto"><button class="link" data-act="offerWish" data-id="${w.id}">Offrir ça</button><button class="btn sm" data-act="claimWish" data-id="${w.id}">Je le prends</button></span>${hint}`;
+  const idea = `<button class="btn sec" data-act="offerWish" data-id="${w.id}">Ajouter aux idées</button>`;
+  if (by === me) return `<div class="wstate ok">✓ Réservé par toi</div><button class="btn ghost" data-act="unclaimWish" data-id="${w.id}">Annuler</button>${idea}`;
+  if (by) return `<div class="wstate bad">Déjà réservé par quelqu’un</div>`;
+  return `${idea}<button class="btn" data-act="claimWish" data-id="${w.id}">Je le réserve</button>`;
 }
 function wishForm(w) {
   w = w || {};
