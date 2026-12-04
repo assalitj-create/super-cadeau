@@ -291,6 +291,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--redd)}
 .table td,.table tfoot td{color:var(--ink)}
 .sthumb{border:0;background:#FBE0DC;color:var(--redd);border-radius:14px}
 .balance{background:var(--pine);color:#fff;border:0;border-radius:18px;box-shadow:none}
+.pblock .balance{margin:10px 0 0;padding:12px 16px}.pgift{padding:10px 0;border-bottom:1px solid var(--line)}.pgift:last-of-type{border-bottom:0}
+.pdet{margin-top:6px}.pdet summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--ink-m)}.pdet[open]{padding-bottom:6px}
 .alert{background:#FBE0DC;color:#9E2418;border:1.5px solid var(--red);border-radius:14px}
 .empty{color:var(--ink-m)}.empty svg{color:var(--red)}
 nav{left:50%;right:auto;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:calc(100% - 24px);max-width:560px;background:var(--pine);border:0;border-radius:30px;backdrop-filter:none;-webkit-backdrop-filter:none;padding:6px;justify-content:space-around;box-shadow:none}
@@ -1404,39 +1406,57 @@ function duoTag(u, pid, g) {
   const pair = esc(f.payer) + ' et ' + esc(f.members.find(x => x !== f.payer));
   return ` <span class="badge ok" style="font-weight:700">Duo ${pair}</span>` + (isPartner(u, m, pid) ? `<div class="sub">Inclus dans la part de ${esc(f.payer)}</div>` : `<div class="sub">Une seule part pour le duo</div>`);
 }
+const openDet = new Set();
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.det) { if (d.open) openDet.add(d.dataset.det); else openDet.delete(d.dataset.det); } }, true);
 function payView() {
-  const gs = live('gifts').filter(g => personOk(g.pid) && !isSolo(g.pid) && g.status !== 'idee');
+  const gs = live('gifts').filter(g => personOk(g.pid) && !isSolo(g.pid) && g.status !== 'idee' && membersOf(g.pid).includes(me));
   let h = `<h2>Qui paye quoi</h2>`;
-  if (!gs.length) return h + `<div class="empty">${IC.pay}<div>Passe un cadeau partagé en « Retenu » ou « Acheté » : la part de chacun se calcule toute seule. Les cadeaux personnels ne sont pas concernés.</div></div>`;
+  if (!gs.length) return h + `<div class="empty">${IC.pay}<div>Passe un cadeau partagé en « Retenu » ou « Acheté » et choisis qui avance l’achat : on te dira ici qui doit combien à qui.</div></div>`;
   const SH = computeShares();
-  const due = {}, paid = {}, debt = {}; USERS.forEach(u => { due[u] = 0; paid[u] = 0; debt[u] = {}; });
-  gs.forEach(g => USERS.forEach(u => {
-    const a = (SH[g.id] || {})[u] || 0, s = shareOf(g.id, u); due[u] += a;
-    if (g.buyer === u || (s && s.paid) || (sameF(g.buyer, u) && !recipInDuo(u, g.pid))) paid[u] += a; else if (g.buyer && g.buyer !== u) debt[u][g.buyer] = (debt[u][g.buyer] || 0) + a;
-  }));
-  const bal = [];
-  USERS.forEach((u, i) => USERS.slice(i + 1).forEach(v => { const n = (debt[u][v] || 0) - (debt[v][u] || 0); if (Math.abs(n) > 0.005) bal.push(n > 0 ? [u, v, n] : [v, u, -n]); }));
-  h += `<div class="stats" style="margin-bottom:16px">${USERS.filter(u => due[u] > 0 || u === me).map(u => `<div class="stat"><span>${u === me ? 'Moi' : u}</span>${due[u] - paid[u] > 0.005 ? `<b>${eur(due[u] - paid[u])}</b><span>à payer, sur ${eur(due[u])}</span>` : `<b style="color:#16553A">✓ Payé</b><span>${eur(due[u])} au total</span>`}</div>`).join('')}</div>`;
-  bal.forEach(([a, b, n]) => { h += `<div class="balance">${a} doit ${eur(n)} à ${b}</div>`; });
-  h += `<p class="note">Chaque part est calculée automatiquement : à parts égales entre ceux qui offrent le cadeau, ajustée au budget de chacun pour la personne concernée.</p>`;
-  const byP = {}; gs.forEach(g => (byP[g.pid] = byP[g.pid] || []).push(g));
-  Object.keys(byP).sort((a, b) => S.people[a].name.localeCompare(S.people[b].name, 'fr')).forEach(pid => {
-    h += `<h3>${esc(S.people[pid].name)}</h3>`;
-    byP[pid].forEach(g => {
-      const P = giftCost(g), sh = SH[g.id] || { short: 0 };
-      const st = !P ? ['warn', 'Prix à renseigner'] : sh.short > 0.01 ? ['bad', `Il manque ${eur(sh.short)}`] : sh.short < -0.01 ? ['bad', `Dépassé de ${eur(-sh.short)}`] : ['ok', 'Réparti'];
-      h += `<div class="card paper">
-        <div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><div><div class="gtitle">${esc(g.t)}</div><div class="sub">${P ? eur(P) : 'Prix ?'}${g.paid ? ' payé' : ''}${g.store ? ' chez ' + esc(g.store) : ''}, ${STATUS[g.status].toLowerCase()}</div></div><span class="badge ${st[0]}">${st[1]}</span></div>
-        <label style="margin:12px 0 6px">Qui avance l’achat ?<select data-buyer="${g.id}"><option value="">Pas encore décidé</option>${membersOf(pid).map(u => `<option ${g.buyer === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
+  /* dettes d'un ensemble de cadeaux : [débiteur, créancier, montant] après compensation */
+  const debts = list => {
+    const d = {}; USERS.forEach(u => d[u] = {});
+    list.forEach(g => { if (!g.buyer) return; USERS.forEach(u => {
+      const a = (SH[g.id] || {})[u] || 0, sh = shareOf(g.id, u);
+      if (!a || g.buyer === u || (sh && sh.paid) || (sameF(g.buyer, u) && !recipInDuo(u, g.pid))) return;
+      d[u][g.buyer] = (d[u][g.buyer] || 0) + a;
+    }); });
+    const out = [];
+    USERS.forEach((u, i) => USERS.slice(i + 1).forEach(v => { const n = (d[u][v] || 0) - (d[v][u] || 0); if (Math.abs(n) > 0.005) out.push(n > 0 ? [u, v, n] : [v, u, -n]); }));
+    return out;
+  };
+  const who = u => u === me ? 'Tu' : esc(u), whom = u => u === me ? 'toi' : esc(u);
+  const line = ([a, b, n]) => `<div class="balance">${who(a)} ${a === me ? 'dois' : 'doit'} ${eur(n)} à ${whom(b)}</div>`;
+  const shareBox = g => { const pid = g.pid, sh = SH[g.id] || { short: 0 }; return `<details class="pdet" data-det="${g.id}" ${openDet.has(g.id) ? 'open' : ''}><summary>Détail des parts et remboursements</summary>
+        <label style="margin:8px 0 4px">Qui avance l’achat ?<select data-buyer="${g.id}"><option value="">Pas encore décidé</option>${membersOf(pid).map(u => `<option ${g.buyer === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
         ${membersOf(pid).map(u => {
           const s = shareOf(g.id, u), b = budgetOf(g.pid, u);
           return `<div class="share-row"><div><b>${u}${u === me ? ' (moi)' : ''}</b>${duoTag(u, pid, g)}<div class="sub">budget ${b == null ? 'non défini' : eur(b)}${!g.perHead && !recipInDuo(u, pid) && foyerOf(u) && sameF(u, foyerOf(u).members.find(x => x !== u)) && membersOf(pid).includes(foyerOf(u).members.find(x => x !== u)) ? '' : ''}</div></div>
             ${g.manual ? `<input type="number" min="0" step="0.01" inputmode="decimal" value="${sh[u] || 0}" data-share="${g.id}|${u}">` : `<span class="amt">${eur(sh[u] || 0)}</span>`}
             <label>${g.buyer === u ? '<span class="badge ok">avancé</span>' : (sameF(g.buyer, u) && !recipInDuo(u, pid)) ? '<span class="badge ok">avec ' + esc(g.buyer) + '</span>' : `<input type="checkbox" data-paid="${g.id}|${u}" ${s && s.paid ? 'checked' : ''}> payé`}</label></div>`;
         }).join('')}
-        <div class="actions">${g.manual ? `<button class="btn sec sm" data-act="manualOff" data-id="${g.id}">Revenir au calcul automatique</button>` : `<button class="link" data-act="manualOn" data-id="${g.id}">Ajuster à la main</button>`}</div></div>`;
+        <div class="actions">${g.manual ? `<button class="btn sec sm" data-act="manualOff" data-id="${g.id}">Revenir au calcul automatique</button>` : `<button class="link" data-act="manualOn" data-id="${g.id}">Ajuster à la main</button>`}</div></details>`; };
+  const adv = gs.filter(g => g.buyer), wait = gs.filter(g => !g.buyer);
+  const byP = {}; adv.forEach(g => (byP[g.pid] = byP[g.pid] || []).push(g));
+  Object.keys(byP).sort((a, b) => S.people[a].name.localeCompare(S.people[b].name, 'fr')).forEach(pid => {
+    h += `<div class="card paper pblock"><h3 style="margin-top:0">Pour ${esc(S.people[pid].name)}</h3>`;
+    byP[pid].forEach(g => {
+      const P = giftCost(g);
+      h += `<div class="pgift"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><div><div class="gtitle">${esc(g.t)}</div><div class="sub">${P ? eur(P) : 'Prix à renseigner'} · avancé par <b>${g.buyer === me ? 'toi' : esc(g.buyer)}</b></div></div></div>${shareBox(g)}</div>`;
     });
+    const b = debts(byP[pid]);
+    h += b.length ? b.map(line).join('') : `<div class="sub" style="font-weight:700;color:#16553A">✓ Tout est réglé pour ${esc(S.people[pid].name)}</div>`;
+    h += `</div>`;
   });
+  if (adv.length) {
+    const t = debts(adv);
+    h += `<h3>Récap</h3>` + (t.length ? t.map(line).join('') : `<div class="card paper" style="font-weight:700;color:#16553A">✓ Personne ne doit rien à personne</div>`);
+  }
+  if (wait.length) {
+    h += `<h3>Personne n’a encore avancé</h3><p class="note" style="margin-top:-6px">Choisis qui avance l’achat : la somme due par chacun s’affichera au-dessus.</p>`;
+    wait.forEach(g => { h += `<div class="card paper"><div class="gtitle">${esc(g.t)}</div><div class="sub">Pour ${esc(S.people[g.pid].name)} · ${giftCost(g) ? eur(giftCost(g)) : 'Prix à renseigner'}</div>
+      <label style="margin:10px 0 0">Qui avance l’achat ?<select data-buyer="${g.id}"><option value="">Pas encore décidé</option>${membersOf(g.pid).map(u => `<option ${g.buyer === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label></div>`; });
+  }
   return h;
 }
 
