@@ -573,7 +573,7 @@ const fmtDT = t => new Date(t).toLocaleString('fr-FR', { day: '2-digit', month: 
 const giftCost = g => (g.paid != null && g.paid !== '' && +g.paid > 0) ? +g.paid : (+g.price || 0);
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const eur = n => (n == null || isNaN(n)) ? '—' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n);
+const eur = n => { if (n == null || isNaN(n)) return '—'; const d = Math.abs(Math.round(n * 100)) % 100 ? 2 : 0; return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: d, maximumFractionDigits: d }).format(n); };
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
 const r2 = x => Math.round(x * 100) / 100;
 const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
