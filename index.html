@@ -1416,8 +1416,9 @@ function payView() {
   }));
   const bal = [];
   USERS.forEach((u, i) => USERS.slice(i + 1).forEach(v => { const n = (debt[u][v] || 0) - (debt[v][u] || 0); if (Math.abs(n) > 0.005) bal.push(n > 0 ? [u, v, n] : [v, u, -n]); }));
-  h += `<div class="stats" style="margin-bottom:16px">${USERS.filter(u => due[u] > 0 || u === me).map(u => `<div class="stat"><b>${eur(due[u])}</b><span>${u}${u === me ? ' (moi)' : ''}, reste ${eur(due[u] - paid[u])}</span></div>`).join('')}</div>`;
+  h += `<div class="stats" style="margin-bottom:16px">${USERS.filter(u => due[u] > 0 || u === me).map(u => `<div class="stat"><span>${u === me ? 'Ma part' : 'Part de ' + u}</span><b>${eur(due[u])}</b><span>${due[u] - paid[u] > 0.005 ? `déjà payé ${eur(paid[u])}<br><b style="font-size:inherit;color:#9E2418">encore à payer ${eur(due[u] - paid[u])}</b>` : '✓ tout est payé'}</span></div>`).join('')}</div>`;
   bal.forEach(([a, b, n]) => { h += `<div class="balance">${a} doit ${eur(n)} à ${b}</div>`; });
+  h += `<p class="note">« Part » : ce que chacun met au total dans les cadeaux partagés retenus ou achetés. « Encore à payer » : la partie de cette part pas encore réglée (personne n’a encore avancé l’achat, ou la case « payé » n’est pas cochée). La ligne noire dit qui doit rembourser qui.</p>`;
   h += `<p class="note">Chaque part est calculée automatiquement : à parts égales entre ceux qui offrent le cadeau, ajustée au budget de chacun pour la personne concernée.</p>`;
   const byP = {}; gs.forEach(g => (byP[g.pid] = byP[g.pid] || []).push(g));
   Object.keys(byP).sort((a, b) => S.people[a].name.localeCompare(S.people[b].name, 'fr')).forEach(pid => {
