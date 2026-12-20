@@ -238,9 +238,11 @@ h3{font-weight:800;letter-spacing:-.02em}
 .pcard{gap:12px;padding:11px 14px 11px 12px;transition:transform .12s,border-color .12s}
 .pcard:hover{border-color:var(--redd)}
 .pcard:active{transform:scale(.985)}
-.archtog{display:flex;align-items:center;gap:8px;margin:22px auto 6px;background:none;border:0;color:#4A5B73;font:inherit;font-size:14px;font-weight:600;cursor:pointer;padding:8px 12px}
-.archtog svg{width:18px;height:18px}
-.archlist .pcard{opacity:.6}
+.pcard.done{background:#E9ECF0;border-color:#D5DAE1}
+.pcard.done>svg,.pcard.done .avs,.pcard.done .bar{filter:grayscale(1)}
+.pcard.done .pname,.pcard.done .pright b{color:#6B7688}
+.okpill{display:inline-flex;align-items:center;gap:4px;background:#1E6B46;color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px 2px 5px;white-space:nowrap}
+.okpill svg{width:14px;height:14px}
 .pname{font-weight:800;letter-spacing:-.02em;font-size:19px}
 .pbox{flex:none;width:46px;height:46px;display:block}
 .pright{text-align:right;flex:none}
@@ -600,7 +602,7 @@ const IC = {
   tree: svg('<path d="M12 2l-5 7h3l-4 6h4l-3 5h10l-3-5h4l-4-6h3z"/><path d="M12 20v2"/>'),
   sync: svg('<path d="M4 12a8 8 0 0113.7-5.7L20 8M20 4v4h-4M20 12a8 8 0 01-13.7 5.7L4 16M4 20v-4h4"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
-  archive: svg('<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 001 1h12a1 1 0 001-1V9M10 13h4"/>'),
+  done: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 10"/>'),
   edit: svg('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'),
   trash: svg('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/>')
 };
@@ -1065,7 +1067,7 @@ function render() {
   nav.style.display = 'flex';
   hdr.className = view === 'person' ? 'big' : '';
   const hero = view === 'person'
-      ? `<div class="hero"><div class="hrow"><button class="rb" data-act="nav" data-v="home" aria-label="Retour">${IC.back}</button><span><button class="rb" data-act="${isArch(cur) ? 'unarchive' : 'archive'}" data-id="${cur}" aria-label="${isArch(cur) ? 'Désarchiver' : 'Archiver'}" title="${isArch(cur) ? 'Désarchiver' : 'Archiver la liste'}">${IC.archive}</button><button class="rb" data-act="editPerson" data-id="${cur}" aria-label="Modifier">${IC.edit}</button><button class="rb" data-act="delPerson" data-id="${cur}" aria-label="Supprimer">${IC.trash}</button></span></div><div class="hname">${esc(S.people[cur].name)}</div><div class="hshare">${shareAvs(S.people[cur])}</div></div>`
+      ? `<div class="hero"><div class="hrow"><button class="rb" data-act="nav" data-v="home" aria-label="Retour">${IC.back}</button><span><button class="rb" data-act="${isArch(cur) ? 'unarchive' : 'archive'}" data-id="${cur}" aria-label="${isArch(cur) ? 'Rouvrir' : 'Cadeau bouclé'}" title="${isArch(cur) ? 'Rouvrir' : 'Cadeau bouclé'}">${IC.done}</button><button class="rb" data-act="editPerson" data-id="${cur}" aria-label="Modifier">${IC.edit}</button><button class="rb" data-act="delPerson" data-id="${cur}" aria-label="Supprimer">${IC.trash}</button></span></div><div class="hname">${esc(S.people[cur].name)}</div><div class="hshare">${shareAvs(S.people[cur])}</div></div>`
       : '';
   hdr.innerHTML = `<div class="top"><h1 data-act="nav" data-v="home" role="link" tabindex="0" style="cursor:pointer">${LOGO_W}Super Cadeau</h1><div class="row" style="gap:8px;flex-wrap:nowrap"><button class="bell" data-act="openNotifs" aria-label="Notifications${unreadNotifN() ? ', ' + unreadNotifN() + ' à lire' : ''}">${IC.bell}${unreadNotifN() ? `<b class="bdot">${unreadNotifN()}</b>` : ''}</button><button class="chip-user" data-act="nav" data-v="more" aria-label="Mon espace"><i>${IC.me}</i>Mon espace</button></div></div>` + hero;
   const items = [['home', IC.gift, 'Qui'], ['ideas', IC.idea, 'Quoi'], ['track', IC.track, 'Quand'], ['budgets', IC.euro, 'Combien'], ['pay', IC.pay, 'Comment']];
@@ -1079,10 +1081,9 @@ function setGroup(pid, gid, newName) {
   if (newName) { const ex = myGroups().find(g => g.name.toLowerCase() === newName.toLowerCase()); if (ex) gid = ex.id; else { gid = uid(); put('groups', gid, { owner: me, name: newName }); fGroup = gid; } }
   put('pgroup', me + '|' + pid, { owner: me, gid: gid || '' });
 }
-/* Archivage : propre à chaque utilisateur (rangé avec ses groupes), n'archive rien chez les autres */
+/* Liste terminée (grisée) : propre à chaque utilisateur (rangé avec ses groupes), ne change rien chez les autres */
 const isArch = pid => { const r = S.pgroup[me + '|' + pid]; return !!(r && !r.d && r.arch); };
 function setArch(pid, v) { put('pgroup', me + '|' + pid, { owner: me, arch: v ? 1 : 0 }); }
-let showArch = false;
 const myGroups = () => live('groups').filter(g => g.owner === me).sort((x, y) => x.name.localeCompare(y.name, 'fr'));
 function groupOf(pid) {
   const r = S.pgroup[me + '|' + pid]; if (!r || !r.gid) return '';
@@ -1116,17 +1117,15 @@ function votePill(pid) {
 }
 function personCard(p) {
   const ch = chosenTotal(p.id), bt = budgetTotal(p.id), n = giftsOf(p.id), pc = chosenOf(p.id).length;
-  return `<button class="card pcard" data-act="open" data-id="${p.id}">${boxSvg(p.name, groupOf(p.id))}
+  return `<button class="card pcard${isArch(p.id) ? ' done' : ''}" data-act="open" data-id="${p.id}">${boxSvg(p.name, groupOf(p.id))}
       <div class="grow" style="min-width:0"><div class="pname">${esc(p.name)}</div>
       <div class="pwho">${shareAvs(p)}</div>
-      <div class="pwho"><span>${n.length} idée${n.length > 1 ? 's' : ''}, dont ${pc} retenue${pc > 1 ? 's' : ''}</span>${votePill(p.id)}</div>
+      <div class="pwho">${isArch(p.id) ? `<span class="okpill">${IC.done}Cadeau bouclé</span>` : `<span>${n.length} idée${n.length > 1 ? 's' : ''}, dont ${pc} retenue${pc > 1 ? 's' : ''}</span>${votePill(p.id)}`}</div>
       ${segBar(p.id)}</div>
       <div class="pright"><b>${eur(ch)}</b><span>${bt ? 'sur ' + eur(bt) : 'budget à définir'}</span></div></button>`;
 }
 function homeView() {
-  const allP = peopleList().sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-  const people = allP.filter(p => !isArch(p.id)), arch = allP.filter(p => isArch(p.id));
-  const archBlock = arch.length ? `<button class="archtog" data-act="toggleArch">${IC.archive}<span>${showArch ? 'Masquer' : 'Voir'} les listes archivées (${arch.length})</span></button>${showArch ? `<div class="archlist">${arch.map(personCard).join('')}</div>` : ''}` : '';
+  const people = peopleList().sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const gifts = live('gifts').filter(g => personOk(g.pid));
   const mine = people.reduce((s, p) => s + (budgetOf(p.id, me) || 0), 0);
   const groups = myGroups();
@@ -1147,13 +1146,13 @@ function homeView() {
   }
   if (people.length) rail += bub('groupsForm', null, groups.length ? pen : plus, groups.length ? 'Gérer' : 'Créer des groupes', 'background:#fff;border:2px dashed #9AA9BD;color:#4A5B73', false).replace('class="bub ', 'class="bub manage ');
   h += `<div class="qa"><button class="qb" data-act="nav" data-v="wishes"><i>${IC.gift}</i><span>Listes de souhaits</span></button><button class="qb red" data-act="addPerson"><i>${plus}</i><span>Ajouter une personne</span></button></div><h3 style="margin:20px 0 2px">À qui offrir ?</h3>${people.length ? `<div class="row between gfhead"><span class="gflab">${svg('<path d="M4 5h16l-6 7v6l-4 2v-8z"/>')}${groups.length ? 'Filtrer par groupe' : 'Trier par groupe'}</span></div>` : ''}${rail ? `<div class="rail">${rail}</div>` : ''}`;
-  if (!people.length) return h + `<div class="empty">${IC.gift}<div>${arch.length ? 'Toutes tes listes sont archivées.' : 'Ajoute la première personne à qui vous voulez faire un cadeau.'}</div></div>` + archBlock;
+  if (!people.length) return h + `<div class="empty">${IC.gift}<div>Ajoute la première personne à qui vous voulez faire un cadeau.</div></div>`;
   if (!groups.length || fGroup === 'all') {
     const order = groups.map(g => people.filter(p => groupOf(p.id) === g.id)).flat().concat(groups.length ? people.filter(p => !groupOf(p.id)) : people);
-    return h + order.map(personCard).join('') + archBlock;
+    return h + order.map(personCard).join('');
   }
   const list = people.filter(p => fGroup === 'none' ? !groupOf(p.id) : groupOf(p.id) === fGroup);
-  return h + (list.length ? list.map(personCard).join('') : `<div class="empty">${IC.gift}<div>Aucune personne dans ce groupe. Ouvre une personne puis « Modifier » pour l’y ranger.</div></div>`) + archBlock;
+  return h + (list.length ? list.map(personCard).join('') : `<div class="empty">${IC.gift}<div>Aucune personne dans ce groupe. Ouvre une personne puis « Modifier » pour l’y ranger.</div></div>`);
 }
 function groupsForm() {
   const gs = myGroups();
@@ -1196,7 +1195,7 @@ function giftCard(g, showPerson) {
 
 /* ---- Suivi des cadeaux ---- */
 function trackView() {
-  const gs = live('gifts').filter(g => personOk(g.pid) && !isArch(g.pid));
+  const gs = live('gifts').filter(g => personOk(g.pid));
   const by = s => gs.filter(g => g.status === s).sort((a, b) => (b.u || 0) - (a.u || 0));
   const spent = gs.filter(g => sidx(g.status) >= 2).reduce((s, g) => s + giftCost(g), 0);
   const toBuy = by('choisi').reduce((s, g) => s + giftCost(g), 0);
@@ -1360,7 +1359,7 @@ function personView() {
   const os = membersOf(cur).filter(u => u !== me), mb = budgetOf(cur, me), bt = budgetTotal(cur), ch = chosenTotal(cur), sp = spentTotal(cur), priv = isSolo(cur);
   const rank = { choisi: 0, achete: 1, recupere: 2, idee: 3, offert: 4 };
   const gs = giftsOf(cur).sort((a, b) => (rank[a.status] - rank[b.status]) || b.u - a.u);
-  return `${isArch(cur) ? `<div class="note">Liste archivée : elle n’apparaît plus dans ton accueil (les autres la voient toujours). <button class="link" data-act="unarchive" data-id="${cur}">Désarchiver</button></div>` : ''}${outBlock(cur)}${priv ? `<p class="note">${S.people[cur].scope === 'mine' ? 'Pour toi seul : les autres ne le voient pas.' : 'Cette personne reste uniquement sur cet appareil. Ouvre « Modifier » pour la rendre visible sur tous tes appareils.'}</p>` : ''}
+  return `${isArch(cur) ? `<div class="note"><b>Cadeau bouclé</b> : tout est OK pour ${esc(S.people[cur].name)}. La carte est grisée chez toi seulement. <button class="link" data-act="unarchive" data-id="${cur}">Rouvrir</button></div>` : ''}${outBlock(cur)}${priv ? `<p class="note">${S.people[cur].scope === 'mine' ? 'Pour toi seul : les autres ne le voient pas.' : 'Cette personne reste uniquement sur cet appareil. Ouvre « Modifier » pour la rendre visible sur tous tes appareils.'}</p>` : ''}
   <div class="card paper">
     <div class="row" style="align-items:flex-end">
       <label class="grow" style="margin:0">Mon budget (${esc(me)})<input type="number" min="0" step="1" inputmode="decimal" placeholder="€" value="${mb == null ? '' : mb}" data-bud="${cur}"></label>
@@ -1377,9 +1376,8 @@ function personView() {
 
 /* ---- Toutes les idées ---- */
 function ideasView() {
-  if (fPerson && isArch(fPerson)) fPerson = '';
-  const people = peopleList().filter(p => !isArch(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-  const gs = live('gifts').filter(g => personOk(g.pid) && !isArch(g.pid) && (!fPerson || g.pid === fPerson) && (!fStatus || g.status === fStatus)).sort((a, b) => b.u - a.u);
+  const people = peopleList().sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const gs = live('gifts').filter(g => personOk(g.pid) && (!fPerson || g.pid === fPerson) && (!fStatus || g.status === fStatus)).sort((a, b) => b.u - a.u);
   return `<div class="row between"><h2 style="margin:0">Toutes les idées</h2><button class="btn" data-act="addGift" data-id="">Proposer un cadeau</button></div>
   <div class="row" style="margin:14px 0"><select data-filter="p" class="grow" style="background:var(--paper);color:var(--ink)"><option value="">Toutes les personnes</option>${people.map(p => `<option value="${p.id}" ${fPerson === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
   <select data-filter="s" class="grow" style="background:var(--paper);color:var(--ink)"><option value="">Tous les statuts</option>${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${fStatus === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -1769,9 +1767,8 @@ const actions = {
   closeModal: closeModal,
   doConfirm() { const f = pendingConfirm; pendingConfirm = null; closeModal(); f && f(); },
   addPerson() { openModal(personForm()); },
-  archive(t) { const id = t.dataset.id, n = S.people[id].name; setArch(id, true); view = 'home'; cur = null; render(); window.scrollTo(0, 0); toast(`Liste de ${n} archivée (pour toi seulement)`); },
-  unarchive(t) { const id = t.dataset.id; setArch(id, false); render(); toast(`Liste de ${S.people[id].name} désarchivée`); },
-  toggleArch() { showArch = !showArch; render(); },
+  archive(t) { const id = t.dataset.id, n = S.people[id].name; setArch(id, true); render(); toast(`Cadeau bouclé pour ${n}`); },
+  unarchive(t) { const id = t.dataset.id; setArch(id, false); render(); toast(`${S.people[id].name} : cadeau rouvert`); },
   editPerson(t) { openModal(personForm(Object.assign({ id: t.dataset.id }, S.people[t.dataset.id]))); },
   delPerson(t) { const id = t.dataset.id; confirmDlg(`Supprimer « ${S.people[id].name} » et ses idées ?`, () => { del('people', id); live('gifts').filter(g => g.pid === id).forEach(g => del('gifts', g.id)); view = 'home'; cur = null; render(); }); },
   addGift(t) { openModal(giftForm(null, t.dataset.id)); },
