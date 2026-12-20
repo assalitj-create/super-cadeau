@@ -1067,7 +1067,7 @@ function render() {
   nav.style.display = 'flex';
   hdr.className = view === 'person' ? 'big' : '';
   const hero = view === 'person'
-      ? `<div class="hero"><div class="hrow"><button class="rb" data-act="nav" data-v="home" aria-label="Retour">${IC.back}</button><span><button class="rb" data-act="${isArch(cur) ? 'unarchive' : 'archive'}" data-id="${cur}" aria-label="${isArch(cur) ? 'Rouvrir' : 'Cadeau bouclé'}" title="${isArch(cur) ? 'Rouvrir' : 'Cadeau bouclé'}">${IC.done}</button><button class="rb" data-act="editPerson" data-id="${cur}" aria-label="Modifier">${IC.edit}</button><button class="rb" data-act="delPerson" data-id="${cur}" aria-label="Supprimer">${IC.trash}</button></span></div><div class="hname">${esc(S.people[cur].name)}</div><div class="hshare">${shareAvs(S.people[cur])}</div></div>`
+      ? `<div class="hero"><div class="hrow"><button class="rb" data-act="nav" data-v="home" aria-label="Retour">${IC.back}</button><span><button class="rb" data-act="${isArch(cur) ? 'unarchive' : 'archive'}" data-id="${cur}" aria-label="${isArch(cur) ? 'Rouvrir' : 'Mission accomplie'}" title="${isArch(cur) ? 'Rouvrir' : 'Mission accomplie'}">${IC.done}</button><button class="rb" data-act="editPerson" data-id="${cur}" aria-label="Modifier">${IC.edit}</button><button class="rb" data-act="delPerson" data-id="${cur}" aria-label="Supprimer">${IC.trash}</button></span></div><div class="hname">${esc(S.people[cur].name)}</div><div class="hshare">${shareAvs(S.people[cur])}</div></div>`
       : '';
   hdr.innerHTML = `<div class="top"><h1 data-act="nav" data-v="home" role="link" tabindex="0" style="cursor:pointer">${LOGO_W}Super Cadeau</h1><div class="row" style="gap:8px;flex-wrap:nowrap"><button class="bell" data-act="openNotifs" aria-label="Notifications${unreadNotifN() ? ', ' + unreadNotifN() + ' à lire' : ''}">${IC.bell}${unreadNotifN() ? `<b class="bdot">${unreadNotifN()}</b>` : ''}</button><button class="chip-user" data-act="nav" data-v="more" aria-label="Mon espace"><i>${IC.me}</i>Mon espace</button></div></div>` + hero;
   const items = [['home', IC.gift, 'Qui'], ['ideas', IC.idea, 'Quoi'], ['track', IC.track, 'Quand'], ['budgets', IC.euro, 'Combien'], ['pay', IC.pay, 'Comment']];
@@ -1120,7 +1120,7 @@ function personCard(p) {
   return `<button class="card pcard${isArch(p.id) ? ' done' : ''}" data-act="open" data-id="${p.id}">${boxSvg(p.name, groupOf(p.id))}
       <div class="grow" style="min-width:0"><div class="pname">${esc(p.name)}</div>
       <div class="pwho">${shareAvs(p)}</div>
-      <div class="pwho">${isArch(p.id) ? `<span class="okpill">${IC.done}Cadeau bouclé</span>` : `<span>${n.length} idée${n.length > 1 ? 's' : ''}, dont ${pc} retenue${pc > 1 ? 's' : ''}</span>${votePill(p.id)}`}</div>
+      <div class="pwho">${isArch(p.id) ? `<span class="okpill">${IC.done}Mission accomplie</span>` : `<span>${n.length} idée${n.length > 1 ? 's' : ''}, dont ${pc} retenue${pc > 1 ? 's' : ''}</span>${votePill(p.id)}`}</div>
       ${segBar(p.id)}</div>
       <div class="pright"><b>${eur(ch)}</b><span>${bt ? 'sur ' + eur(bt) : 'budget à définir'}</span></div></button>`;
 }
@@ -1359,7 +1359,7 @@ function personView() {
   const os = membersOf(cur).filter(u => u !== me), mb = budgetOf(cur, me), bt = budgetTotal(cur), ch = chosenTotal(cur), sp = spentTotal(cur), priv = isSolo(cur);
   const rank = { choisi: 0, achete: 1, recupere: 2, idee: 3, offert: 4 };
   const gs = giftsOf(cur).sort((a, b) => (rank[a.status] - rank[b.status]) || b.u - a.u);
-  return `${isArch(cur) ? `<div class="note"><b>Cadeau bouclé</b> : tout est OK pour ${esc(S.people[cur].name)}. La carte est grisée chez toi seulement. <button class="link" data-act="unarchive" data-id="${cur}">Rouvrir</button></div>` : ''}${outBlock(cur)}${priv ? `<p class="note">${S.people[cur].scope === 'mine' ? 'Pour toi seul : les autres ne le voient pas.' : 'Cette personne reste uniquement sur cet appareil. Ouvre « Modifier » pour la rendre visible sur tous tes appareils.'}</p>` : ''}
+  return `${isArch(cur) ? `<div class="note"><b>Mission accomplie</b> : tout est OK pour ${esc(S.people[cur].name)}. La carte est grisée chez toi seulement. <button class="link" data-act="unarchive" data-id="${cur}">Rouvrir</button></div>` : ''}${outBlock(cur)}${priv ? `<p class="note">${S.people[cur].scope === 'mine' ? 'Pour toi seul : les autres ne le voient pas.' : 'Cette personne reste uniquement sur cet appareil. Ouvre « Modifier » pour la rendre visible sur tous tes appareils.'}</p>` : ''}
   <div class="card paper">
     <div class="row" style="align-items:flex-end">
       <label class="grow" style="margin:0">Mon budget (${esc(me)})<input type="number" min="0" step="1" inputmode="decimal" placeholder="€" value="${mb == null ? '' : mb}" data-bud="${cur}"></label>
@@ -1767,7 +1767,7 @@ const actions = {
   closeModal: closeModal,
   doConfirm() { const f = pendingConfirm; pendingConfirm = null; closeModal(); f && f(); },
   addPerson() { openModal(personForm()); },
-  archive(t) { const id = t.dataset.id, n = S.people[id].name; setArch(id, true); render(); toast(`Cadeau bouclé pour ${n}`); },
+  archive(t) { const id = t.dataset.id, n = S.people[id].name; setArch(id, true); render(); toast(`Mission accomplie pour ${n} !`); },
   unarchive(t) { const id = t.dataset.id; setArch(id, false); render(); toast(`${S.people[id].name} : cadeau rouvert`); },
   editPerson(t) { openModal(personForm(Object.assign({ id: t.dataset.id }, S.people[t.dataset.id]))); },
   delPerson(t) { const id = t.dataset.id; confirmDlg(`Supprimer « ${S.people[id].name} » et ses idées ?`, () => { del('people', id); live('gifts').filter(g => g.pid === id).forEach(g => del('gifts', g.id)); view = 'home'; cur = null; render(); }); },
